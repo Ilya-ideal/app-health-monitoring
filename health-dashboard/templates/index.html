@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚀 App Health Dashboard v2.0</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+        }
+        
+        .header { 
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 1.5rem 2rem;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            border-bottom: 3px solid #4CAF50;
+        }
+        
+        .header h1 { 
+            color: #2c3e50;
+            font-size: 2.2rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .header p { 
+            color: #7f8c8d;
+            font-size: 1.1rem;
+        }
+        
+        .creator-badge {
+            background: linear-gradient(45deg, #FF6B6B, #4ECDC4);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 25px;
+            font-weight: bold;
+            display: inline-block;
+            margin-top: 0.5rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        
+        .dashboard { 
+            padding: 2rem;
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+        
+        .overall-status {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 1.5rem;
+            border-radius: 15px;
+            margin-bottom: 2rem;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            border-left: 5px solid #4CAF50;
+        }
+        
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 1.5rem;
+            border-radius: 15px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.15);
+        }
+        
+        .service-card { border-left: 5px solid #e74c3c; }
+        .service-card.healthy { border-left-color: #2ecc71; }
+        .service-card.degraded { border-left-color: #f39c12; }
+        .service-card.unhealthy { border-left-color: #e74c3c; }
+        
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        
+        .metric-item {
+            background: #f8f9fa;
+            padding: 1rem;
+            border-radius: 10px;
+            border-left: 4px solid #3498db;
+        }
+        
+        .metric-item.cpu { border-left-color: #e74c3c; }
+        .metric-item.memory { border-left-color: #9b59b6; }
+        .metric-item.disk { border-left-color: #f39c12; }
+        .metric-item.network { border-left-color: #1abc9c; }
+        
+        .metric-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        
+        .metric-label {
+            font-size: 0.9rem;
+            color: #7f8c8d;
+            margin-top: 0.25rem;
+        }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .chart-container {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 1.5rem;
+            border-radius: 15px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        }
+        
+        .chart-title {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+            color: #2c3e50;
+            border-bottom: 2px solid #ecf0f1;
+            padding-bottom: 0.5rem;
+        }
+        
+        .status-badge {
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            color: white;
+            font-weight: bold;
+            display: inline-block;
+            margin-bottom: 1rem;
+        }
+        
+        .status-healthy { background: linear-gradient(45deg, #2ecc71, #27ae60); }
+        .status-degraded { background: linear-gradient(45deg, #f39c12, #e67e22); }
+        .status-unhealthy { background: linear-gradient(45deg, #e74c3c, #c0392b); }
+        
+        .progress-bar {
+            background: #ecf0f1;
+            height: 20px;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 0.5rem 0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            transition: width 0.5s ease;
+        }
+        
+        .progress-cpu { background: linear-gradient(45deg, #e74c3c, #c0392b); }
+        .progress-memory { background: linear-gradient(45deg, #9b59b6, #8e44ad); }
+        .progress-disk { background: linear-gradient(45deg, #f39c12, #e67e22); }
+        
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            color: white;
+            font-size: 0.9rem;
+        }
+        
+        .last-updated {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            display: inline-block;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🚀 App Health Dashboard v2.0</h1>
+        <p>Real-time monitoring of microservices with advanced metrics</p>
+        <div class="creator-badge">Created by Илья Солнцев</div>
+    </div>
+    
+    <div class="dashboard">
+        <div class="overall-status" id="overallStatus">
+            <h2>Overall System Status: <span id="statusText">Loading...</span></h2>
+            <div class="metric-grid" id="overallMetrics">
+                <!-- Overall metrics will be populated here -->
+            </div>
+        </div>
+        
+        <div class="status-grid" id="statusCards">
+            <!-- Service cards will be populated here -->
+        </div>
+        
+        <div class="charts-grid">
+            <div class="chart-container">
+                <div class="chart-title">📊 CPU Usage Across Services</div>
+                <canvas id="cpuChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <div class="chart-title">💾 Memory Usage</div>
+                <canvas id="memoryChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <div class="chart-title">🔄 Response Times</div>
+                <canvas id="responseTimeChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <div class="chart-title">📈 Business Metrics</div>
+                <canvas id="businessChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <div>🚀 Advanced Microservices Monitoring System</div>
+        <div class="last-updated">Last updated: <span id="lastUpdated">Never</span></div>
+        <div>Created with ❤️ by Илья Солнцев</div>
+    </div>
+
+    <script>
+        let charts = {};
+        
+        // Initialize charts
+        function initializeCharts() {
+            const cpuCtx = document.getElementById('cpuChart').getContext('2d');
+            const memoryCtx = document.getElementById('memoryChart').getContext('2d');
+            const responseCtx = document.getElementById('responseTimeChart').getContext('2d');
+            const businessCtx = document.getElementById('businessChart').getContext('2d');
+            
+            // Destroy existing charts
+            Object.values(charts).forEach(chart => chart && chart.destroy());
+            
+            charts.cpu = new Chart(cpuCtx, {
+                type: 'bar',
+                data: { labels: [], datasets: [] },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: { display: true, text: 'CPU Utilization %' },
+                        legend: { position: 'top' }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, max: 100 }
+                    }
+                }
+            });
+            
+            charts.memory = new Chart(memoryCtx, {
+                type: 'line',
+                data: { labels: [], datasets: [] },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: { display: true, text: 'Memory Usage %' }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, max: 100 }
+                    }
+                }
+            });
+            
+            charts.response = new Chart(responseCtx, {
+                type: 'line',
+                data: { labels: [], datasets: [] },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: { display: true, text: 'Response Time (ms)' }
+                    }
+                }
+            });
+            
+            charts.business = new Chart(businessCtx, {
+                type: 'bar',
+                data: { labels: [], datasets: [] },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: { display: true, text: 'Business Metrics' }
+                    }
+                }
+            });
+        }
+        
+        // Update the dashboard with new data
+        async function updateDashboard() {
+            try {
+                const response = await fetch('/api/health-summary');
+                const data = await response.json();
+                
+                updateOverallStatus(data);
+                updateServiceCards(data);
+                updateCharts(data);
+                updateLastUpdated();
+                
+            } catch (error) {
+                console.error('Error updating dashboard:', error);
+                document.getElementById('statusText').textContent = 'Error loading data';
+                document.getElementById('statusText').className = 'status-unhealthy';
+            }
+        }
+        
+        // Update overall status section
+        function updateOverallStatus(data) {
+            const statusElement = document.getElementById('statusText');
+            statusElement.textContent = data.overall_status.toUpperCase();
+            statusElement.className = `status-${data.overall_status}`;
+            
+            // Calculate overall metrics
+            const totalServices = data.services.length;
+            const healthyServices = data.services.filter(s => s.status === 'healthy').length;
+            const avgCpu = data.services.reduce((sum, s) => sum + (s.current_metrics.cpu_percent || 0), 0) / totalServices;
+            const avgMemory = data.services.reduce((sum, s) => sum + (s.current_metrics.memory_percent || 0), 0) / totalServices;
+            
+            const overallMetrics = document.getElementById('overallMetrics');
+            overallMetrics.innerHTML = `
+                <div class="metric-item">
+                    <div class="metric-value">${totalServices}</div>
+                    <div class="metric-label">Total Services</div>
+                </div>
+                <div class="metric-item">
+                    <div class="metric-value">${healthyServices}/${totalServices}</div>
+                    <div class="metric-label">Healthy Services</div>
+                </div>
+                <div class="metric-item">
+                    <div class="metric-value">${avgCpu.toFixed(1)}%</div>
+                    <div class="metric-label">Avg CPU</div>
+                </div>
+                <div class="metric-item">
+                    <div class="metric-value">${avgMemory.toFixed(1)}%</div>
+                    <div class="metric-label">Avg Memory</div>
+                </div>
+            `;
+        }
+        
+        // Update service cards
+        function updateServiceCards(data) {
+            const container = document.getElementById('statusCards');
+            container.innerHTML = '';
+            
+            data.services.forEach(service => {
+                const metrics = service.current_metrics;
+                const card = document.createElement('div');
+                card.className = `card service-card ${service.status}`;
+                
+                card.innerHTML = `
+                    <div class="status-badge status-${service.status}">
+                        ${service.status.toUpperCase()}
+                    </div>
+                    <h3>${service.name}</h3>
+                    <div class="metric-grid">
+                        <div class="metric-item cpu">
+                            <div class="metric-value">${metrics.cpu_percent ? metrics.cpu_percent.toFixed(1) + '%' : 'N/A'}</div>
+                            <div class="metric-label">CPU</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill progress-cpu" style="width: ${metrics.cpu_percent || 0}%"></div>
+                            </div>
+                        </div>
+                        <div class="metric-item memory">
+                            <div class="metric-value">${metrics.memory_percent ? metrics.memory_percent.toFixed(1) + '%' : 'N/A'}</div>
+                            <div class="metric-label">Memory</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill progress-memory" style="width: ${metrics.memory_percent || 0}%"></div>
+                            </div>
+                        </div>
+                        <div class="metric-item disk">
+                            <div class="metric-value">${metrics.disk_percent ? metrics.disk_percent.toFixed(1) + '%' : 'N/A'}</div>
+                            <div class="metric-label">Disk</div>
+                        </div>
+                        <div class="metric-item network">
+                            <div class="metric-value">${metrics.network_mbps ? metrics.network_mbps + ' Mbps' : 'N/A'}</div>
+                            <div class="metric-label">Network</div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 1rem; font-size: 0.9rem; color: #7f8c8d;">
+                        Response: ${service.response_time > 0 ? service.response_time.toFixed(2) + 'ms' : 'N/A'} 
+                        | Last: ${service.last_checked ? new Date(service.last_checked * 1000).toLocaleTimeString() : 'Never'}
+                    </div>
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+        
+        // Update all charts
+        function updateCharts(data) {
+            const labels = data.services.map(s => s.name);
+            const cpuData = data.services.map(s => s.current_metrics.cpu_percent || 0);
+            const memoryData = data.services.map(s => s.current_metrics.memory_percent || 0);
+            const responseData = data.services.map(s => s.response_time > 0 ? s.response_time : 0);
+            
+            // CPU Chart
+            charts.cpu.data.labels = labels;
+            charts.cpu.data.datasets = [{
+                label: 'CPU Usage %',
+                data: cpuData,
+                backgroundColor: '#e74c3c',
+                borderColor: '#c0392b',
+                borderWidth: 2
+            }];
+            charts.cpu.update();
+            
+            // Memory Chart
+            charts.memory.data.labels = labels;
+            charts.memory.data.datasets = [{
+                label: 'Memory Usage %',
+                data: memoryData,
+                backgroundColor: 'rgba(155, 89, 182, 0.2)',
+                borderColor: '#9b59b6',
+                borderWidth: 3,
+                tension: 0.4
+            }];
+            charts.memory.update();
+            
+            // Response Time Chart
+            charts.response.data.labels = labels;
+            charts.response.data.datasets = [{
+                label: 'Response Time (ms)',
+                data: responseData,
+                backgroundColor: 'rgba(52, 152, 219, 0.2)',
+                borderColor: '#3498db',
+                borderWidth: 3,
+                tension: 0.4
+            }];
+            charts.response.update();
+            
+            // Business Metrics Chart (sample data)
+            charts.business.data.labels = labels;
+            charts.business.data.datasets = [
+                {
+                    label: 'Requests/sec',
+                    data: data.services.map(() => Math.random() * 50 + 10),
+                    backgroundColor: '#2ecc71'
+                },
+                {
+                    label: 'Active Sessions',
+                    data: data.services.map(() => Math.random() * 1000 + 500),
+                    backgroundColor: '#3498db'
+                }
+            ];
+            charts.business.update();
+        }
+        
+        // Update last updated timestamp
+        function updateLastUpdated() {
+            const now = new Date();
+            document.getElementById('lastUpdated').textContent = now.toLocaleTimeString();
+        }
+        
+        // Initialize and start updating
+        initializeCharts();
+        setInterval(updateDashboard, 3000); // Update every 3 seconds
+        updateDashboard(); // Initial load
+    </script>
+</body>
+</html>
